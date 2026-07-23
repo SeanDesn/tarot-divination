@@ -159,10 +159,9 @@
     .orbit::after { content: ""; position: absolute; top: -4px; left: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--wine); }
     @keyframes spin { to { transform: rotate(360deg); } }
     .error { margin-top: 14px; padding: 14px; color: #8e2435; background: #f6e7e7; border-left: 3px solid #8e2435; }
-    .privacy-note, .save-status {
+    .save-status {
       margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.65;
     }
-    .privacy-note strong { color: var(--wine); font-weight: 500; }
     .save-status {
       display: flex; align-items: center; gap: 8px; padding-top: 14px;
       border-top: 1px solid var(--line);
@@ -245,7 +244,6 @@
           <div class="step-head"><span class="step-no">04</span><h3>获取解读</h3></div>
           <p class="micro">解读仅作为自我观察与决策参考，请为重要选择保留现实判断。</p>
           <button class="btn btn-primary" type="button" id="readBtn" onclick="getReading()" disabled>开始解读</button>
-          <p class="privacy-note"><strong>隐私提示：</strong>点击开始即表示你知悉，本次问题、牌面与解读会被保存。请勿填写姓名、手机号、身份证号等敏感信息。</p>
           <div id="inlineError"></div>
         </div>
       </section>
