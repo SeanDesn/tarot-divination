@@ -188,6 +188,20 @@
     .creator-label { color: var(--wine); font-size: 8px; letter-spacing: 3px; }
     .creator-name { color: var(--ink); font-size: 13px; letter-spacing: 4px; }
     .creator-year { color: var(--gold); font-size: 9px; letter-spacing: 2px; }
+    .related-experience {
+      min-height: 230px; margin-top: 42px; padding: 32px; position: relative; overflow: hidden;
+      display: flex; align-items: end; color: var(--white); text-decoration: none;
+      background: #181311 url("{{ url_for('static', filename='wuxing-cosmos.webp') }}") center/cover no-repeat;
+      border: 1px solid rgba(177,135,67,.45); border-radius: 5px;
+    }
+    .related-experience::before {
+      content: ""; position: absolute; inset: 0; background: rgba(20,18,15,.5);
+    }
+    .related-content { position: relative; z-index: 1; max-width: 600px; }
+    .related-label { color: #d7bc87; font-size: 9px; letter-spacing: 3px; }
+    .related-content h2 { margin: 8px 0 9px; font-size: 31px; font-weight: 400; letter-spacing: 4px; }
+    .related-content p { margin: 0 0 15px; color: #d7d2c7; font-size: 13px; line-height: 1.7; }
+    .related-action { color: #f0d69f; font-size: 12px; letter-spacing: 2px; }
 
     @media (max-width: 820px) {
       .masthead { grid-template-columns: 1fr; }
@@ -283,6 +297,15 @@
       <div id="readingResult"></div>
       <div class="button-row"><button class="btn btn-secondary" type="button" onclick="resetReading()">重新占卜</button></div>
     </section>
+
+    <a class="related-experience" href="/wuxing">
+      <div class="related-content">
+        <span class="related-label">RELATED READING · 五行流年</span>
+        <h2>另一种时间的答案</h2>
+        <p>从生辰的干支与五行出发，观察今年或明年在事业、财运、学业、感情与家庭中的气脉变化。</p>
+        <span class="related-action">进入五行流年 →</span>
+      </div>
+    </a>
 
     <footer class="creator-mark">
       <div class="creator-mark-inner">

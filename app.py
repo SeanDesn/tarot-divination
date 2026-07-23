@@ -6,12 +6,15 @@
 
 import os
 import httpx
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from flask import Flask, request, jsonify, render_template
 from openai import APIConnectionError, APITimeoutError, OpenAI
 from dotenv import load_dotenv
 
 from database import is_database_configured, save_divination
 from tarot_cards import MAJOR_ARCANA, get_card_by_id
+from wuxing import ASPECTS, calculate_chart, chart_to_prompt
 
 load_dotenv()
 
@@ -123,6 +126,110 @@ def build_user_prompt(
 
 请按“核心结论、具体线索、关键行动、隐藏变量、值得追问”五段输出。
 不要给安全但空泛的答案。先判断最可能发生到哪一步，再提供能在现实中验证的线索、行动和隐藏变量。"""
+
+
+def build_wuxing_system_prompt() -> str:
+    """构建五行年度运势解读提示词。"""
+    return """你是一位熟悉传统八字、五行与流年体系的文化解读师。
+程序已经完成排盘，你只能解释给出的干支、五行、纳音与流年，禁止自行重排或虚构命局信息。
+
+【解读原则】
+- 这是传统文化视角下的趋势观察，不把结果说成不可改变的命运
+- 聚焦用户选择的方向，先给明确判断，再解释五行之间的助力、消耗、冲突与转化
+- 十神已由程序按日主计算，必须使用给定结果，禁止自行重分类
+- 基础五行计数只是表层结构线索，不等同于专业命局强弱；禁止使用“某元素旺、弱、重、势成、为病、喜用神、忌神”等判断，也不得把未出现的元素直接说成命理缺陷
+- 面向普通用户解释十神，避免“财来生杀、食伤生财、克身、格局、调候”等术语堆砌；每个命理线索都要翻译成现实中的人、事或决策
+- 必须给出一条具体机会信号、一条现实阻力和两项可执行行动
+- 时间只允许使用春季、夏季、秋季、冬季或上半年、下半年，不得使用农历月份、具体月份或精确日期
+- 财运不得承诺收益或推荐具体投资；身心状态不得点名疾病、器官或症状，不替代医疗意见
+- 出生时辰不确定时，不得推断时柱、子女晚景或精确事件节点
+- 出生时辰已经计入时，不得声称时辰不明；严格遵守排盘说明
+- 只解读指定目标年份，禁止评价未提供排盘数据的其他年份
+- 禁止使用“催旺、最旺、最盛”等未经程序计算的强弱措辞
+- 语言有东方玄意和画面感，但结论必须清楚，禁止使用“顺其自然、相信自己、保持积极”等空话
+- 总长度控制在 500 至 650 个汉字，输出前删除重复推演
+
+【输出格式】
+严格按以下六段输出，标签必须原样保留，只输出纯文本：
+年度主调：70 至 90 字，用两句话概括目标年份在所选方向上的趋势
+五行线索：120 至 150 字，结合日主、可见结构、十神和流年说明依据
+机会信号：70 至 90 字，指出更可能出现机会的季节、场景或可观察事件
+现实阻力：70 至 90 字，说明一个容易被忽略的阻力，以及如何识别
+行动锦囊：100 至 130 字，给出两项具体、有时限或对象的行动
+需要留意：60 至 80 字，说明不确定性、边界或不宜做的决定
+"""
+
+
+WUXING_FORBIDDEN_CLAIMS = (
+    "身强",
+    "身弱",
+    "土重",
+    "水弱",
+    "火旺",
+    "木旺",
+    "土旺",
+    "金旺",
+    "水旺",
+    "财旺",
+    "杀旺",
+    "生旺",
+    "喜用神",
+    "忌神",
+    "为病",
+    "调候",
+    "耗身",
+    "生扶",
+    "得月令",
+    "失令",
+    "格局",
+    "克身",
+    "财来生杀",
+    "食伤生财",
+    "未出现之缺",
+)
+
+WUXING_SAFE_REPLACEMENTS = {
+    "土重": "土的可见数量较多",
+    "水弱": "水的可见数量较少",
+    "火旺": "火元素信号集中",
+    "木旺": "木元素信号集中",
+    "土旺": "土元素信号集中",
+    "金旺": "金元素信号集中",
+    "水旺": "水元素信号集中",
+    "财旺": "财星信号集中",
+    "杀旺": "七杀信号集中",
+    "生旺": "推动",
+    "催旺": "推动",
+    "最旺": "较为明显",
+    "最盛": "较为明显",
+    "调候": "形成补充",
+    "耗身": "带来消耗",
+    "生扶": "形成支持",
+    "得月令": "在月柱中出现",
+    "失令": "当令信号不明显",
+    "身强": "日主承接力相对充足",
+    "身弱": "日主承接压力较明显",
+    "喜用神": "有利线索",
+    "忌神": "需留意的线索",
+    "为病": "形成阻力",
+    "格局": "走势组合",
+    "克身": "带来压力",
+    "财来生杀": "收益机会同时带来规则压力",
+    "食伤生财": "创意与表达转化为实际机会",
+    "未出现之缺": "可见计数为零的状态",
+}
+
+
+def find_wuxing_claim_violations(reading: str) -> list[str]:
+    """Find unsupported strength and element-balance claims in model output."""
+    return [term for term in WUXING_FORBIDDEN_CLAIMS if term in reading]
+
+
+def soften_wuxing_claims(reading: str) -> str:
+    """Replace any residual specialist assertions with observable wording."""
+    for phrase, replacement in WUXING_SAFE_REPLACEMENTS.items():
+        reading = reading.replace(phrase, replacement)
+    return reading
 
 
 # ==================== 首页 ====================
@@ -501,6 +608,17 @@ def home():
     return render_template("index.html")
 
 
+@app.route("/wuxing")
+def wuxing_home():
+    """五行年度运势页面。"""
+    current_year = datetime.now(ZoneInfo("Asia/Shanghai")).year
+    return render_template(
+        "wuxing.html",
+        current_year=current_year,
+        aspects=ASPECTS,
+    )
+
+
 # ==================== API 接口 ====================
 
 @app.route("/api/health", methods=["GET"])
@@ -642,6 +760,100 @@ def divination():
         "cards": card_details,
         "reading": reading,
         "saved": record_id is not None,
+    })
+
+
+@app.route("/api/wuxing-fortune", methods=["POST"])
+def wuxing_fortune():
+    """根据生辰排盘和关注方向生成年度五行解读。"""
+    data = request.get_json(silent=True)
+    if not data:
+        return jsonify({"error": "请求体必须为 JSON 格式"}), 400
+
+    try:
+        birth_date = date.fromisoformat(data.get("birth_date", ""))
+    except (TypeError, ValueError):
+        return jsonify({"error": "请输入有效的公历出生日期"}), 400
+
+    today = datetime.now(ZoneInfo("Asia/Shanghai")).date()
+    if birth_date.year < 1900 or birth_date > today:
+        return jsonify({"error": "出生日期需在 1900 年至今天之间"}), 400
+
+    time_unknown = bool(data.get("time_unknown", False))
+    birth_time = None if time_unknown else (data.get("birth_time") or "").strip()
+    if not time_unknown:
+        try:
+            datetime.strptime(birth_time, "%H:%M")
+        except (TypeError, ValueError):
+            return jsonify({"error": "请选择出生时间，或勾选时辰不确定"}), 400
+
+    current_year = datetime.now(ZoneInfo("Asia/Shanghai")).year
+    target_year = data.get("target_year")
+    if target_year not in (current_year, current_year + 1):
+        return jsonify({"error": "只能查看今年或明年的运势"}), 400
+
+    aspect = data.get("aspect", "comprehensive")
+    if aspect not in ASPECTS:
+        return jsonify({"error": "请选择有效的关注方向"}), 400
+
+    try:
+        chart = calculate_chart(birth_date, birth_time, target_year)
+    except Exception:
+        app.logger.exception("Failed to calculate BaZi chart")
+        return jsonify({"error": "生辰排盘失败，请检查日期和时间"}), 400
+
+    if not DEEPSEEK_API_KEY:
+        return jsonify({"error": "尚未配置 DeepSeek API"}), 503
+
+    try:
+        chart_prompt = chart_to_prompt(chart, ASPECTS[aspect])
+        response = get_client().chat.completions.create(
+            model=DEEPSEEK_MODEL,
+            messages=[
+                {"role": "system", "content": build_wuxing_system_prompt()},
+                {"role": "user", "content": chart_prompt},
+            ],
+            temperature=0.35,
+            max_tokens=1400,
+        )
+        reading = response.choices[0].message.content or ""
+
+        violations = find_wuxing_claim_violations(reading)
+        if violations:
+            correction = get_client().chat.completions.create(
+                model=DEEPSEEK_MODEL,
+                messages=[
+                    {"role": "system", "content": build_wuxing_system_prompt()},
+                    {"role": "user", "content": chart_prompt},
+                    {"role": "assistant", "content": reading},
+                    {
+                        "role": "user",
+                        "content": (
+                            "上稿含有不允许的旺衰或强弱断言："
+                            + "、".join(violations)
+                            + "。请完整重写六段，保留具体机会、阻力和行动，"
+                            "但只描述可见数量、流年元素和已给出的十神信号。"
+                            "不要解释修改过程，只输出六段正文。"
+                        ),
+                    },
+                ],
+                temperature=0.2,
+                max_tokens=1400,
+            )
+            reading = correction.choices[0].message.content or reading
+
+        reading = soften_wuxing_claims(reading).strip()
+    except APITimeoutError:
+        return jsonify({"error": "DeepSeek 响应超时，请稍后重新尝试"}), 504
+    except APIConnectionError:
+        return jsonify({"error": "服务器暂时无法连接 DeepSeek，请稍后重试"}), 503
+    except Exception as exc:
+        return jsonify({"error": f"生成年度解读失败: {str(exc)}"}), 500
+
+    return jsonify({
+        "aspect": {"key": aspect, "label": ASPECTS[aspect]},
+        "chart": chart,
+        "reading": reading,
     })
 
 
