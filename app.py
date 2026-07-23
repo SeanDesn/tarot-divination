@@ -12,7 +12,11 @@ from flask import Flask, request, jsonify, render_template
 from openai import APIConnectionError, APITimeoutError, OpenAI
 from dotenv import load_dotenv
 
-from database import is_database_configured, save_divination
+from database import (
+    is_database_configured,
+    save_divination,
+    save_wuxing_fortune,
+)
 from tarot_cards import MAJOR_ARCANA, get_card_by_id
 from wuxing import ASPECTS, calculate_chart, chart_to_prompt
 
@@ -781,9 +785,10 @@ def wuxing_fortune():
 
     time_unknown = bool(data.get("time_unknown", False))
     birth_time = None if time_unknown else (data.get("birth_time") or "").strip()
+    birth_time_value = None
     if not time_unknown:
         try:
-            datetime.strptime(birth_time, "%H:%M")
+            birth_time_value = datetime.strptime(birth_time, "%H:%M").time()
         except (TypeError, ValueError):
             return jsonify({"error": "请选择出生时间，或勾选时辰不确定"}), 400
 
@@ -850,10 +855,25 @@ def wuxing_fortune():
     except Exception as exc:
         return jsonify({"error": f"生成年度解读失败: {str(exc)}"}), 500
 
+    record_id = None
+    try:
+        record_id = save_wuxing_fortune(
+            birth_date=birth_date,
+            birth_time=birth_time_value,
+            time_unknown=time_unknown,
+            target_year=target_year,
+            aspect=aspect,
+            chart=chart,
+            reading=reading,
+        )
+    except Exception:
+        app.logger.exception("Failed to save five-elements fortune record")
+
     return jsonify({
         "aspect": {"key": aspect, "label": ASPECTS[aspect]},
         "chart": chart,
         "reading": reading,
+        "saved": record_id is not None,
     })
 
 
