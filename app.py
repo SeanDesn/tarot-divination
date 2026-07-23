@@ -143,6 +143,7 @@ def build_wuxing_system_prompt() -> str:
 - 十神已由程序按日主计算，必须使用给定结果，禁止自行重分类
 - 基础五行计数只是表层结构线索，不等同于专业命局强弱；禁止使用“某元素旺、弱、重、势成、为病、喜用神、忌神”等判断，也不得把未出现的元素直接说成命理缺陷
 - 面向普通用户解释十神，避免“财来生杀、食伤生财、克身、格局、调候”等术语堆砌；每个命理线索都要翻译成现实中的人、事或决策
+- 性别和出生地只用于理解现实语境，不得形成性别、职业、婚恋或地域刻板判断，也不得把出生地当作已完成真太阳时校正
 - 必须给出一条具体机会信号、一条现实阻力和两项可执行行动
 - 时间只允许使用春季、夏季、秋季、冬季或上半年、下半年，不得使用农历月份、具体月份或精确日期
 - 财运不得承诺收益或推荐具体投资；身心状态不得点名疾病、器官或症状，不替代医疗意见
@@ -191,6 +192,12 @@ WUXING_FORBIDDEN_CLAIMS = (
     "食伤生财",
     "未出现之缺",
 )
+
+GENDER_LABELS = {
+    "female": "女",
+    "male": "男",
+    "unspecified": "未透露",
+}
 
 WUXING_SAFE_REPLACEMENTS = {
     "土重": "土的可见数量较多",
@@ -801,6 +808,14 @@ def wuxing_fortune():
     if aspect not in ASPECTS:
         return jsonify({"error": "请选择有效的关注方向"}), 400
 
+    gender = data.get("gender", "unspecified")
+    if gender not in GENDER_LABELS:
+        return jsonify({"error": "请选择有效的性别选项"}), 400
+
+    birthplace = " ".join(str(data.get("birthplace", "")).split())
+    if len(birthplace) > 60:
+        return jsonify({"error": "出生地请控制在 60 个字符以内"}), 400
+
     try:
         chart = calculate_chart(birth_date, birth_time, target_year)
     except Exception:
@@ -811,7 +826,12 @@ def wuxing_fortune():
         return jsonify({"error": "尚未配置 DeepSeek API"}), 503
 
     try:
-        chart_prompt = chart_to_prompt(chart, ASPECTS[aspect])
+        chart_prompt = chart_to_prompt(
+            chart,
+            ASPECTS[aspect],
+            GENDER_LABELS[gender],
+            birthplace or "未填写",
+        )
         response = get_client().chat.completions.create(
             model=DEEPSEEK_MODEL,
             messages=[
@@ -863,6 +883,8 @@ def wuxing_fortune():
             time_unknown=time_unknown,
             target_year=target_year,
             aspect=aspect,
+            gender=gender,
+            birthplace=birthplace or None,
             chart=chart,
             reading=reading,
         )
@@ -871,6 +893,11 @@ def wuxing_fortune():
 
     return jsonify({
         "aspect": {"key": aspect, "label": ASPECTS[aspect]},
+        "profile": {
+            "gender": gender,
+            "gender_label": GENDER_LABELS[gender],
+            "birthplace": birthplace or None,
+        },
         "chart": chart,
         "reading": reading,
         "saved": record_id is not None,

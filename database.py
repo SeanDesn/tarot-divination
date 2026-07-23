@@ -56,10 +56,24 @@ def _ensure_schema(connection: psycopg.Connection) -> None:
             time_unknown BOOLEAN NOT NULL,
             target_year SMALLINT NOT NULL,
             aspect VARCHAR(32) NOT NULL,
+            gender VARCHAR(16),
+            birthplace VARCHAR(60),
             chart JSONB NOT NULL,
             reading TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """
+    )
+    connection.execute(
+        """
+        ALTER TABLE wuxing_fortune_records
+        ADD COLUMN IF NOT EXISTS gender VARCHAR(16)
+        """
+    )
+    connection.execute(
+        """
+        ALTER TABLE wuxing_fortune_records
+        ADD COLUMN IF NOT EXISTS birthplace VARCHAR(60)
         """
     )
     connection.execute(
@@ -104,6 +118,8 @@ def save_wuxing_fortune(
     time_unknown: bool,
     target_year: int,
     aspect: str,
+    gender: str,
+    birthplace: str | None,
     chart: dict,
     reading: str,
 ) -> int | None:
@@ -122,10 +138,12 @@ def save_wuxing_fortune(
                 time_unknown,
                 target_year,
                 aspect,
+                gender,
+                birthplace,
                 chart,
                 reading
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
             (
@@ -134,6 +152,8 @@ def save_wuxing_fortune(
                 time_unknown,
                 target_year,
                 aspect,
+                gender,
+                birthplace,
                 Jsonb(chart),
                 reading,
             ),

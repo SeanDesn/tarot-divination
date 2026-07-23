@@ -18,7 +18,7 @@
       margin: 0; min-height: 100vh; color: var(--paper); background: var(--ink);
       font-family: "Noto Serif SC", "Songti SC", "SimSun", serif;
     }
-    button, input { font: inherit; }
+    button, input, select { font: inherit; }
     button { cursor: pointer; }
     .shell { width: min(1120px, calc(100% - 32px)); margin: auto; }
 
@@ -74,20 +74,23 @@
       font-size: 12px; letter-spacing: 2px;
     }
     .field-label b { color: var(--cinnabar); font-weight: 400; }
-    .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    input[type="date"], input[type="time"] {
+    .date-select-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; }
+    select, input[type="time"], input[type="text"] {
       width: 100%; height: 46px; padding: 0 13px; color: var(--paper);
       background: #111513; border: 1px solid var(--line); border-radius: 3px; outline: 0;
       color-scheme: dark;
     }
-    input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(199,167,107,.1); }
-    input:disabled { opacity: .38; }
+    select { appearance: auto; }
+    select:focus, input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(199,167,107,.1); }
+    select:disabled, input:disabled { opacity: .38; }
+    .birth-time-wrap { margin-top: 18px; }
     .unknown-time {
       display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
       color: var(--muted); font-size: 12px;
     }
     .unknown-time input { width: 16px; height: 16px; accent-color: var(--jade); }
     .segment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .gender-segment { grid-template-columns: repeat(3, 1fr); }
     .year-option, .aspect-option {
       color: var(--muted); background: transparent; border: 1px solid var(--line);
       border-radius: 3px; transition: .2s;
@@ -95,6 +98,13 @@
     .year-option { height: 46px; }
     .year-option:hover, .aspect-option:hover { color: var(--paper); border-color: var(--gold); }
     .year-option.active { color: #111513; background: var(--gold); border-color: var(--gold); }
+    .gender-option {
+      height: 42px; color: var(--muted); background: transparent;
+      border: 1px solid var(--line); border-radius: 3px;
+    }
+    .gender-option:hover { color: var(--paper); border-color: var(--gold); }
+    .gender-option.active { color: var(--paper); background: var(--surface-light); border-color: var(--jade); }
+    .birthplace-wrap { margin-top: 18px; }
     .aspect-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
     .aspect-option { min-height: 70px; padding: 10px 5px; display: grid; place-items: center; gap: 5px; }
     .aspect-option .aspect-mark { font-size: 17px; color: var(--gold); }
@@ -175,7 +185,6 @@
       .hero h1 { font-size: 48px; letter-spacing: 7px; }
       main.shell { padding-top: 28px; }
       .form-panel, .chart-panel { padding: 20px; }
-      .input-grid { grid-template-columns: 1fr; }
       .aspect-grid { grid-template-columns: repeat(2,1fr); }
       .reading-grid { grid-template-columns: 1fr; }
       .result-top { align-items: start; flex-direction: column; }
@@ -214,12 +223,36 @@
     <div class="oracle-layout">
       <form class="panel form-panel" id="fortuneForm">
         <div class="field-group">
-          <label class="field-label" for="birthDate">公历出生日期 <b>必填</b></label>
-          <div class="input-grid">
-            <input id="birthDate" type="date" min="1900-01-01" required>
+          <span class="field-label">公历出生日期 <b>必填</b></span>
+          <div class="date-select-grid">
+            <select id="birthYear" aria-label="出生年份" required>
+              <option value="">选择年份</option>
+            </select>
+            <select id="birthMonth" aria-label="出生月份" required disabled>
+              <option value="">月份</option>
+            </select>
+            <select id="birthDay" aria-label="出生日期" required disabled>
+              <option value="">日期</option>
+            </select>
+          </div>
+          <div class="birth-time-wrap">
+            <label class="field-label" for="birthTime">出生时间</label>
             <input id="birthTime" type="time" value="12:00" required>
           </div>
           <label class="unknown-time"><input id="timeUnknown" type="checkbox">出生时辰不确定</label>
+        </div>
+
+        <div class="field-group">
+          <span class="field-label">补充资料 <b>选填</b></span>
+          <div class="segment gender-segment" id="genderOptions">
+            <button class="gender-option" type="button" data-gender="female">女</button>
+            <button class="gender-option" type="button" data-gender="male">男</button>
+            <button class="gender-option active" type="button" data-gender="unspecified">不透露</button>
+          </div>
+          <div class="birthplace-wrap">
+            <label class="field-label" for="birthplace">出生地（城市即可）</label>
+            <input id="birthplace" type="text" maxlength="60" placeholder="例如：广东省深圳市" autocomplete="address-level2">
+          </div>
         </div>
 
         <div class="field-group">
@@ -244,7 +277,7 @@
         </div>
 
         <button class="submit-button" id="submitButton" type="submit">推演流年</button>
-        <p class="form-note">按北京时间与节气排盘。结果用于传统文化体验与自我观察，不替代专业决策。</p>
+        <p class="form-note">按北京时间与节气排盘；出生地用于补充现实语境，不进行真太阳时校正。结果用于传统文化体验与自我观察。</p>
         <div id="formError"></div>
       </form>
 
@@ -277,10 +310,69 @@
     const currentYear = {{ current_year }};
     let selectedYear = currentYear;
     let selectedAspect = "comprehensive";
+    let selectedGender = "unspecified";
     let rawReading = "";
 
-    const birthDate = document.getElementById("birthDate");
-    birthDate.max = new Date().toISOString().slice(0, 10);
+    const today = new Date();
+    const birthYear = document.getElementById("birthYear");
+    const birthMonth = document.getElementById("birthMonth");
+    const birthDay = document.getElementById("birthDay");
+
+    for (let year = today.getFullYear(); year >= 1900; year -= 1) {
+      birthYear.add(new Option(`${year} 年`, String(year)));
+    }
+
+    birthYear.addEventListener("change", updateBirthMonths);
+    birthMonth.addEventListener("change", updateBirthDays);
+
+    function updateBirthMonths() {
+      const previous = birthMonth.value;
+      birthMonth.innerHTML = '<option value="">月份</option>';
+      birthDay.innerHTML = '<option value="">日期</option>';
+      birthDay.disabled = true;
+      if (!birthYear.value) {
+        birthMonth.disabled = true;
+        return;
+      }
+      const maxMonth = Number(birthYear.value) === today.getFullYear()
+        ? today.getMonth() + 1
+        : 12;
+      for (let month = 1; month <= maxMonth; month += 1) {
+        birthMonth.add(new Option(`${month} 月`, String(month)));
+      }
+      birthMonth.disabled = false;
+      if (Number(previous) <= maxMonth) birthMonth.value = previous;
+      updateBirthDays();
+    }
+
+    function updateBirthDays() {
+      const previous = birthDay.value;
+      birthDay.innerHTML = '<option value="">日期</option>';
+      if (!birthYear.value || !birthMonth.value) {
+        birthDay.disabled = true;
+        return;
+      }
+      const year = Number(birthYear.value);
+      const month = Number(birthMonth.value);
+      const calendarDays = new Date(year, month, 0).getDate();
+      const maxDay = year === today.getFullYear() && month === today.getMonth() + 1
+        ? Math.min(calendarDays, today.getDate())
+        : calendarDays;
+      for (let day = 1; day <= maxDay; day += 1) {
+        birthDay.add(new Option(`${day} 日`, String(day)));
+      }
+      birthDay.disabled = false;
+      if (Number(previous) <= maxDay) birthDay.value = previous;
+    }
+
+    function selectedBirthDate() {
+      if (!birthYear.value || !birthMonth.value || !birthDay.value) return "";
+      return [
+        birthYear.value,
+        birthMonth.value.padStart(2, "0"),
+        birthDay.value.padStart(2, "0")
+      ].join("-");
+    }
 
     document.getElementById("timeUnknown").addEventListener("change", event => {
       const timeInput = document.getElementById("birthTime");
@@ -304,12 +396,21 @@
       selectedAspect = button.dataset.aspect;
     });
 
+    document.getElementById("genderOptions").addEventListener("click", event => {
+      const button = event.target.closest(".gender-option");
+      if (!button) return;
+      document.querySelectorAll(".gender-option").forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+      selectedGender = button.dataset.gender;
+    });
+
     document.getElementById("fortuneForm").addEventListener("submit", async event => {
       event.preventDefault();
       showError("");
-      if (!birthDate.value) {
-        showError("请先选择公历出生日期。");
-        birthDate.focus();
+      const birthDateValue = selectedBirthDate();
+      if (!birthDateValue) {
+        showError("请依次选择出生年份、月份和日期。");
+        (!birthYear.value ? birthYear : !birthMonth.value ? birthMonth : birthDay).focus();
         return;
       }
 
@@ -327,11 +428,13 @@
           method: "POST",
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({
-            birth_date: birthDate.value,
+            birth_date: birthDateValue,
             birth_time: timeUnknown ? null : document.getElementById("birthTime").value,
             time_unknown: timeUnknown,
             target_year: selectedYear,
-            aspect: selectedAspect
+            aspect: selectedAspect,
+            gender: selectedGender,
+            birthplace: document.getElementById("birthplace").value.trim()
           })
         });
         const data = await response.json();
