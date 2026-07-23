@@ -91,6 +91,7 @@
     .unknown-time input { width: 16px; height: 16px; accent-color: var(--jade); }
     .segment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .gender-segment { grid-template-columns: repeat(3, 1fr); }
+    .tone-segment { grid-template-columns: 1fr 1fr; }
     .year-option, .aspect-option {
       color: var(--muted); background: transparent; border: 1px solid var(--line);
       border-radius: 3px; transition: .2s;
@@ -98,12 +99,12 @@
     .year-option { height: 46px; }
     .year-option:hover, .aspect-option:hover { color: var(--paper); border-color: var(--gold); }
     .year-option.active { color: #111513; background: var(--gold); border-color: var(--gold); }
-    .gender-option {
+    .gender-option, .tone-option {
       height: 42px; color: var(--muted); background: transparent;
       border: 1px solid var(--line); border-radius: 3px;
     }
-    .gender-option:hover { color: var(--paper); border-color: var(--gold); }
-    .gender-option.active { color: var(--paper); background: var(--surface-light); border-color: var(--jade); }
+    .gender-option:hover, .tone-option:hover { color: var(--paper); border-color: var(--gold); }
+    .gender-option.active, .tone-option.active { color: var(--paper); background: var(--surface-light); border-color: var(--jade); }
     .birthplace-wrap { margin-top: 18px; }
     .aspect-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; }
     .aspect-option { min-height: 70px; padding: 10px 5px; display: grid; place-items: center; gap: 5px; }
@@ -138,6 +139,15 @@
     .bar-track { height: 4px; background: rgba(255,255,255,.08); }
     .bar-fill { height: 100%; width: 0; transition: width .6s ease; }
     .chart-meta { margin-top: 20px; padding-top: 15px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.8; }
+    .ten-gods { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+    .ten-gods-title { margin-bottom: 10px; color: var(--gold); font-size: 10px; letter-spacing: 2px; }
+    .ten-god-row {
+      display: grid; grid-template-columns: 42px minmax(0,1fr); gap: 8px;
+      padding: 7px 0; border-bottom: 1px dotted var(--line); font-size: 10px; line-height: 1.55;
+    }
+    .ten-god-row span:first-child { color: var(--silver); }
+    .ten-god-row span:last-child { color: var(--muted); }
+    .annual-god { margin-top: 10px; color: var(--jade); font-size: 10px; line-height: 1.7; }
 
     .result-section { display: none; margin-top: 46px; }
     .result-top {
@@ -276,6 +286,14 @@
           </div>
         </div>
 
+        <div class="field-group">
+          <span class="field-label">解读风格</span>
+          <div class="segment tone-segment" id="toneOptions">
+            <button class="tone-option active" type="button" data-tone="balanced">标准直白</button>
+            <button class="tone-option" type="button" data-tone="sharp">犀利直言</button>
+          </div>
+        </div>
+
         <button class="submit-button" id="submitButton" type="submit">推演流年</button>
         <p class="form-note">按北京时间与节气排盘；出生地用于补充现实语境，不进行真太阳时校正。结果用于传统文化体验与自我观察。</p>
         <div id="formError"></div>
@@ -311,6 +329,7 @@
     let selectedYear = currentYear;
     let selectedAspect = "comprehensive";
     let selectedGender = "unspecified";
+    let selectedTone = "balanced";
     let rawReading = "";
 
     const today = new Date();
@@ -404,6 +423,14 @@
       selectedGender = button.dataset.gender;
     });
 
+    document.getElementById("toneOptions").addEventListener("click", event => {
+      const button = event.target.closest(".tone-option");
+      if (!button) return;
+      document.querySelectorAll(".tone-option").forEach(item => item.classList.remove("active"));
+      button.classList.add("active");
+      selectedTone = button.dataset.tone;
+    });
+
     document.getElementById("fortuneForm").addEventListener("submit", async event => {
       event.preventDefault();
       showError("");
@@ -433,6 +460,7 @@
             time_unknown: timeUnknown,
             target_year: selectedYear,
             aspect: selectedAspect,
+            tone: selectedTone,
             gender: selectedGender,
             birthplace: document.getElementById("birthplace").value.trim()
           })
@@ -466,10 +494,23 @@
           <div class="bar-track"><div class="bar-fill" style="width:${total ? count / total * 100 : 0}%;background:var(--${elementVars[element]})"></div></div>
           <span>${count}</span>
         </div>`).join("");
+      const tenGods = chart.pillars.map(item => `
+        <div class="ten-god-row">
+          <span>${escapeHtml(item.label)}</span>
+          <span>天干 ${escapeHtml(item.ten_god)} · 藏干 ${escapeHtml(item.hidden_ten_gods.join(" / "))}</span>
+        </div>`).join("");
       const timeNote = chart.time_known ? "四柱已完整计入" : "时辰未计入，仅按三柱观察";
       document.getElementById("chartContent").innerHTML = `
         <div class="pillars">${pillars}</div>
         <div class="element-bars">${bars}</div>
+        <div class="ten-gods">
+          <div class="ten-gods-title">十神关系</div>
+          ${tenGods}
+          <div class="annual-god">
+            流年天干 · ${escapeHtml(chart.target_year.ten_god)}<br>
+            流年藏干 · ${escapeHtml(chart.target_year.hidden_ten_gods.join(" / "))}
+          </div>
+        </div>
         <div class="chart-meta">
           日主 · ${escapeHtml(chart.day_master.gan)}（${escapeHtml(chart.day_master.element)}）<br>
           流年 · ${chart.target_year.year} ${escapeHtml(chart.target_year.pillar)} · ${escapeHtml(chart.target_year.nayin)}<br>

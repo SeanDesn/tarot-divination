@@ -28,6 +28,11 @@ DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY", "")
 DEEPSEEK_BASE_URL = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com")
 DEEPSEEK_MODEL = os.getenv("DEEPSEEK_MODEL", "deepseek-v4-flash")
 
+READING_TONES = {
+    "balanced": "标准直白",
+    "sharp": "犀利直言",
+}
+
 _client: OpenAI | None = None
 
 
@@ -51,7 +56,18 @@ def get_client() -> OpenAI:
     return _client
 
 
-def build_system_prompt() -> str:
+def tone_instruction(tone: str) -> str:
+    if tone == "sharp":
+        return """【本次语气：犀利直言】
+- 好的趋势照实肯定，不为了毒舌强行挑刺
+- 不利趋势要一针见血，直接指出求问者可能在自欺、拖延、逃避或维持失衡关系的地方
+- 可以有克制的反讽和锋利短句，但只批评行为与选择，禁止辱骂、羞辱、脏话、人格贬低或制造恐惧
+- 犀利之后必须落到可验证的事实和可执行动作，不能只输出情绪"""
+    return """【本次语气：标准直白】
+- 判断清楚、措辞克制，不回避不利信息，也不刻意尖刻"""
+
+
+def build_system_prompt(tone: str = "balanced") -> str:
     """构建占卜大师的系统提示词。"""
     cards_summary = []
     for card in MAJOR_ARCANA:
@@ -65,6 +81,8 @@ def build_system_prompt() -> str:
 
     return f"""你是一位经验丰富的塔罗牌解读师，名字叫“星语”。
 你的风格是：判断明确、观察细致、略带神秘感，但绝不靠模棱两可和万能套话制造深奥感。
+
+{tone_instruction(tone)}
 
 【解读要求】
 - 先回答问题本身。遇到“会不会、能不能、是不是”时，必须给出偏肯定、中性或偏否定的明确判断
@@ -96,6 +114,7 @@ def build_user_prompt(
     question: str,
     cards: list[dict],
     spread_type: str,
+    tone: str = "balanced",
 ) -> str:
     """根据用户问题和抽牌信息构建提示词。"""
     cards_text_parts = []
@@ -124,6 +143,7 @@ def build_user_prompt(
 "{question}"
 
 使用的牌阵: {spread_name}
+表达风格：{READING_TONES[tone]}
 
 抽到的牌:
 {cards_text}
@@ -132,10 +152,12 @@ def build_user_prompt(
 不要给安全但空泛的答案。先判断最可能发生到哪一步，再提供能在现实中验证的线索、行动和隐藏变量。"""
 
 
-def build_wuxing_system_prompt() -> str:
+def build_wuxing_system_prompt(tone: str = "balanced") -> str:
     """构建五行年度运势解读提示词。"""
-    return """你是一位熟悉传统八字、五行与流年体系的文化解读师。
+    return f"""你是一位熟悉传统八字、五行与流年体系的文化解读师。
 程序已经完成排盘，你只能解释给出的干支、五行、纳音与流年，禁止自行重排或虚构命局信息。
+
+{tone_instruction(tone)}
 
 【解读原则】
 - 这是传统文化视角下的趋势观察，不把结果说成不可改变的命运
@@ -191,6 +213,12 @@ WUXING_FORBIDDEN_CLAIMS = (
     "财来生杀",
     "食伤生财",
     "未出现之缺",
+    "不弱",
+    "偏强",
+    "偏弱",
+    "较旺",
+    "较弱",
+    "强弱",
 )
 
 GENDER_LABELS = {
@@ -228,6 +256,12 @@ WUXING_SAFE_REPLACEMENTS = {
     "财来生杀": "收益机会同时带来规则压力",
     "食伤生财": "创意与表达转化为实际机会",
     "未出现之缺": "可见计数为零的状态",
+    "不弱": "可见信号存在",
+    "偏强": "信号较集中",
+    "偏弱": "可见数量较少",
+    "较旺": "较为明显",
+    "较弱": "较不明显",
+    "强弱": "分布",
 }
 
 
@@ -680,9 +714,12 @@ def divination():
     question = (data.get("question") or "").strip()
     cards = data.get("cards") or []
     spread_type = data.get("spread_type", "three-card")
+    tone = data.get("tone", "balanced")
 
     if not question:
         return jsonify({"error": "请输入你想问的问题"}), 400
+    if tone not in READING_TONES:
+        return jsonify({"error": "请选择有效的解读风格"}), 400
     if not cards or not isinstance(cards, list):
         return jsonify({"error": "请至少提供一张抽牌结果"}), 400
     if len(cards) > 10:
@@ -729,8 +766,11 @@ def divination():
         response = get_client().chat.completions.create(
             model=DEEPSEEK_MODEL,
             messages=[
-                {"role": "system", "content": build_system_prompt()},
-                {"role": "user", "content": build_user_prompt(question, cards, spread_type)},
+                {"role": "system", "content": build_system_prompt(tone)},
+                {
+                    "role": "user",
+                    "content": build_user_prompt(question, cards, spread_type, tone),
+                },
             ],
             temperature=0.9,
             max_tokens=2048,
@@ -760,6 +800,7 @@ def divination():
         record_id = save_divination(
             question=question,
             spread_type=spread_type,
+            tone=tone,
             cards=card_details,
             reading=reading,
         )
@@ -768,6 +809,7 @@ def divination():
 
     return jsonify({
         "question": question,
+        "tone": {"key": tone, "label": READING_TONES[tone]},
         "cards": card_details,
         "reading": reading,
         "saved": record_id is not None,
@@ -808,6 +850,10 @@ def wuxing_fortune():
     if aspect not in ASPECTS:
         return jsonify({"error": "请选择有效的关注方向"}), 400
 
+    tone = data.get("tone", "balanced")
+    if tone not in READING_TONES:
+        return jsonify({"error": "请选择有效的解读风格"}), 400
+
     gender = data.get("gender", "unspecified")
     if gender not in GENDER_LABELS:
         return jsonify({"error": "请选择有效的性别选项"}), 400
@@ -835,7 +881,7 @@ def wuxing_fortune():
         response = get_client().chat.completions.create(
             model=DEEPSEEK_MODEL,
             messages=[
-                {"role": "system", "content": build_wuxing_system_prompt()},
+                {"role": "system", "content": build_wuxing_system_prompt(tone)},
                 {"role": "user", "content": chart_prompt},
             ],
             temperature=0.35,
@@ -848,7 +894,7 @@ def wuxing_fortune():
             correction = get_client().chat.completions.create(
                 model=DEEPSEEK_MODEL,
                 messages=[
-                    {"role": "system", "content": build_wuxing_system_prompt()},
+                    {"role": "system", "content": build_wuxing_system_prompt(tone)},
                     {"role": "user", "content": chart_prompt},
                     {"role": "assistant", "content": reading},
                     {
@@ -883,6 +929,7 @@ def wuxing_fortune():
             time_unknown=time_unknown,
             target_year=target_year,
             aspect=aspect,
+            tone=tone,
             gender=gender,
             birthplace=birthplace or None,
             chart=chart,
@@ -893,6 +940,7 @@ def wuxing_fortune():
 
     return jsonify({
         "aspect": {"key": aspect, "label": ASPECTS[aspect]},
+        "tone": {"key": tone, "label": READING_TONES[tone]},
         "profile": {
             "gender": gender,
             "gender_label": GENDER_LABELS[gender],

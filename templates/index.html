@@ -79,12 +79,14 @@
     textarea:focus, .number-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(177,135,67,.12); }
 
     .segment { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .spread {
+    .spread, .tone-option {
       padding: 13px 16px; color: var(--muted); background: transparent;
       border: 1px solid var(--line); border-radius: 4px; transition: .2s;
     }
-    .spread:hover { border-color: var(--gold); color: var(--ink); }
-    .spread.active { color: var(--white); background: var(--wine); border-color: var(--wine); }
+    .spread:hover, .tone-option:hover { border-color: var(--gold); color: var(--ink); }
+    .spread.active, .tone-option.active { color: var(--white); background: var(--wine); border-color: var(--wine); }
+    .tone-control { margin: 14px 0 18px; }
+    .tone-control .micro { margin-bottom: 9px; }
     .number-grid { display: grid; gap: 10px; margin-top: 16px; }
     .number-row {
       display: grid; grid-template-columns: 58px minmax(90px,1fr) auto; gap: 12px; align-items: center;
@@ -170,6 +172,26 @@
       content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%;
       background: #71825e; box-shadow: 0 0 0 3px rgba(113,130,94,.14);
     }
+    .history-section { display: none; margin-top: 22px; padding: 30px; }
+    .history-header {
+      display: flex; justify-content: space-between; align-items: end; gap: 16px;
+      padding-bottom: 16px; border-bottom: 1px solid var(--line);
+    }
+    .history-header h2 { margin: 4px 0 0; font-size: 26px; font-weight: 500; }
+    .history-list { display: grid; gap: 9px; margin-top: 16px; }
+    .history-item { padding: 0; border: 1px solid var(--line); background: var(--white); }
+    .history-item summary {
+      padding: 15px 17px; display: grid; grid-template-columns: 70px minmax(0,1fr) auto;
+      gap: 12px; align-items: center; color: var(--ink); list-style: none;
+    }
+    .history-item summary::-webkit-details-marker { display: none; }
+    .history-time { color: var(--gold); font-size: 11px; }
+    .history-question { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+    .history-tone { color: var(--wine); font-size: 10px; letter-spacing: 1px; }
+    .history-body { padding: 0 17px 17px; border-top: 1px solid var(--line); }
+    .history-cards { margin: 13px 0 8px; color: var(--wine); font-size: 12px; line-height: 1.6; }
+    .history-reading { margin: 0; color: #514941; font-size: 13px; line-height: 1.8; white-space: pre-wrap; }
+    .history-note { margin: 12px 0 0; color: var(--muted); font-size: 11px; }
     .toast {
       position: fixed; right: 20px; bottom: 20px; padding: 11px 16px; color: var(--white);
       background: var(--ink); border-radius: 3px; opacity: 0; transform: translateY(8px);
@@ -220,6 +242,9 @@
       .card-stage, .reading-grid { grid-template-columns: 1fr; }
       .button-row { flex-direction: column; }
       .btn { width: 100%; }
+      .history-section { padding: 20px; }
+      .history-item summary { grid-template-columns: 58px minmax(0,1fr); }
+      .history-tone { grid-column: 2; }
     }
   </style>
 </head>
@@ -269,6 +294,13 @@
         <div class="step">
           <div class="step-head"><span class="step-no">04</span><h3>获取解读</h3></div>
           <p class="micro">解读仅作为自我观察与决策参考，请为重要选择保留现实判断。</p>
+          <div class="tone-control">
+            <p class="micro">选择表达风格</p>
+            <div class="segment" id="toneOptions">
+              <button class="tone-option active" type="button" data-tone="balanced">标准直白</button>
+              <button class="tone-option" type="button" data-tone="sharp">犀利直言</button>
+            </div>
+          </div>
           <button class="btn btn-primary" type="button" id="readBtn" onclick="getReading()" disabled>开始解读</button>
           <div id="inlineError"></div>
         </div>
@@ -298,6 +330,15 @@
       <div class="button-row"><button class="btn btn-secondary" type="button" onclick="resetReading()">重新占卜</button></div>
     </section>
 
+    <section class="panel history-section" id="historySection">
+      <div class="history-header">
+        <div><div class="kicker">THIS VISIT</div><h2>本次占卜记录</h2></div>
+        <button class="btn btn-secondary" type="button" onclick="clearHistory()">清空</button>
+      </div>
+      <p class="history-note">仅保存在当前浏览器会话中，关闭本次会话后自动清除。</p>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
     <a class="related-experience" href="/wuxing">
       <div class="related-content">
         <span class="related-label">RELATED READING · 五行流年</span>
@@ -319,10 +360,13 @@
 
   <script>
     let currentSpread = "single";
+    let selectedTone = "balanced";
     let allCards = [];
     let drawnCards = [];
     let rawReading = "";
     let followUpQuestion = "";
+    const historyKey = "tarot_visit_history_v1";
+    let visitHistory = loadHistory();
 
     fetch("/api/cards").then(r => r.json()).then(data => {
       allCards = data.cards;
@@ -342,6 +386,14 @@
         ? "适合明确的问题，快速看清当前最重要的信息。"
         : "三张牌对应过去、现在与未来，适合观察一件事的发展脉络。";
       buildInputs(); clearCards();
+    });
+
+    document.getElementById("toneOptions").addEventListener("click", event => {
+      const target = event.target.closest(".tone-option");
+      if (!target) return;
+      document.querySelectorAll(".tone-option").forEach(item => item.classList.remove("active"));
+      target.classList.add("active");
+      selectedTone = target.dataset.tone;
     });
 
     function buildInputs() {
@@ -402,12 +454,24 @@
       try {
         const response = await fetch("/api/divination", {
           method: "POST", headers: {"Content-Type":"application/json"},
-          body: JSON.stringify({question, cards: drawnCards, spread_type: currentSpread})
+          body: JSON.stringify({
+            question,
+            cards: drawnCards,
+            spread_type: currentSpread,
+            tone: selectedTone
+          })
         });
         const data = await response.json();
         if (!response.ok || data.error) throw new Error(data.error || "解读请求失败");
         rawReading = data.reading || "";
         renderReading(rawReading, data.saved);
+        saveVisitReading({
+          question,
+          cards: data.cards || [],
+          spreadType: currentSpread,
+          tone: selectedTone,
+          reading: rawReading
+        });
       } catch (error) {
         result.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
         button.disabled = false;
@@ -453,6 +517,50 @@
       toast.classList.add("show");
       setTimeout(() => toast.classList.remove("show"), 1800);
     }
+    function loadHistory() {
+      try {
+        const stored = JSON.parse(sessionStorage.getItem(historyKey) || "[]");
+        return Array.isArray(stored) ? stored : [];
+      } catch {
+        return [];
+      }
+    }
+    function saveVisitReading(entry) {
+      visitHistory.unshift({...entry, createdAt: new Date().toISOString()});
+      visitHistory = visitHistory.slice(0, 12);
+      try {
+        sessionStorage.setItem(historyKey, JSON.stringify(visitHistory));
+      } catch {}
+      renderHistory();
+    }
+    function renderHistory() {
+      const section = document.getElementById("historySection");
+      const list = document.getElementById("historyList");
+      section.style.display = visitHistory.length ? "block" : "none";
+      list.innerHTML = visitHistory.map(entry => {
+        const time = new Date(entry.createdAt).toLocaleTimeString("zh-CN", {hour:"2-digit", minute:"2-digit"});
+        const cards = (entry.cards || []).map(card =>
+          `${card.name_cn}${card.is_reversed ? "逆位" : "正位"}`
+        ).join(" · ");
+        const tone = entry.tone === "sharp" ? "犀利直言" : "标准直白";
+        return `<details class="history-item">
+          <summary>
+            <span class="history-time">${escapeHtml(time)}</span>
+            <span class="history-question">${escapeHtml(entry.question)}</span>
+            <span class="history-tone">${tone}</span>
+          </summary>
+          <div class="history-body">
+            <div class="history-cards">${escapeHtml(cards)}</div>
+            <p class="history-reading">${escapeHtml(entry.reading)}</p>
+          </div>
+        </details>`;
+      }).join("");
+    }
+    function clearHistory() {
+      visitHistory = [];
+      try { sessionStorage.removeItem(historyKey); } catch {}
+      renderHistory();
+    }
     function clearCards() {
       drawnCards = []; document.getElementById("cardsContainer").innerHTML = "";
       document.getElementById("readBtn").disabled = true;
@@ -469,6 +577,7 @@
       const div = document.createElement("div"); div.textContent = value ?? ""; return div.innerHTML;
     }
     buildInputs();
+    renderHistory();
   </script>
 </body>
 </html>

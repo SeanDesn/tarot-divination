@@ -35,10 +35,17 @@ def _ensure_schema(connection: psycopg.Connection) -> None:
             id BIGSERIAL PRIMARY KEY,
             question TEXT NOT NULL,
             spread_type VARCHAR(32) NOT NULL,
+            tone VARCHAR(16) NOT NULL DEFAULT 'balanced',
             cards JSONB NOT NULL,
             reading TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """
+    )
+    connection.execute(
+        """
+        ALTER TABLE divination_records
+        ADD COLUMN IF NOT EXISTS tone VARCHAR(16) NOT NULL DEFAULT 'balanced'
         """
     )
     connection.execute(
@@ -56,12 +63,19 @@ def _ensure_schema(connection: psycopg.Connection) -> None:
             time_unknown BOOLEAN NOT NULL,
             target_year SMALLINT NOT NULL,
             aspect VARCHAR(32) NOT NULL,
+            tone VARCHAR(16) NOT NULL DEFAULT 'balanced',
             gender VARCHAR(16),
             birthplace VARCHAR(60),
             chart JSONB NOT NULL,
             reading TEXT NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+        """
+    )
+    connection.execute(
+        """
+        ALTER TABLE wuxing_fortune_records
+        ADD COLUMN IF NOT EXISTS tone VARCHAR(16) NOT NULL DEFAULT 'balanced'
         """
     )
     connection.execute(
@@ -89,6 +103,7 @@ def save_divination(
     *,
     question: str,
     spread_type: str,
+    tone: str,
     cards: list[dict],
     reading: str,
 ) -> int | None:
@@ -101,11 +116,13 @@ def save_divination(
         _ensure_schema(connection)
         record = connection.execute(
             """
-            INSERT INTO divination_records (question, spread_type, cards, reading)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO divination_records (
+                question, spread_type, tone, cards, reading
+            )
+            VALUES (%s, %s, %s, %s, %s)
             RETURNING id
             """,
-            (question, spread_type, Jsonb(cards), reading),
+            (question, spread_type, tone, Jsonb(cards), reading),
         ).fetchone()
 
     return record[0] if record else None
@@ -118,6 +135,7 @@ def save_wuxing_fortune(
     time_unknown: bool,
     target_year: int,
     aspect: str,
+    tone: str,
     gender: str,
     birthplace: str | None,
     chart: dict,
@@ -138,12 +156,13 @@ def save_wuxing_fortune(
                 time_unknown,
                 target_year,
                 aspect,
+                tone,
                 gender,
                 birthplace,
                 chart,
                 reading
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING id
             """,
             (
@@ -152,6 +171,7 @@ def save_wuxing_fortune(
                 time_unknown,
                 target_year,
                 aspect,
+                tone,
                 gender,
                 birthplace,
                 Jsonb(chart),
