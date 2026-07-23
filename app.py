@@ -6,7 +6,7 @@
 
 import os
 from flask import Flask, request, jsonify, render_template
-from openai import OpenAI
+from openai import APIConnectionError, APITimeoutError, OpenAI
 from dotenv import load_dotenv
 
 from tarot_cards import MAJOR_ARCANA, get_card_by_id
@@ -29,6 +29,8 @@ def get_client() -> OpenAI:
         _client = OpenAI(
             api_key=DEEPSEEK_API_KEY,
             base_url=DEEPSEEK_BASE_URL,
+            timeout=45.0,
+            max_retries=2,
         )
     return _client
 
@@ -585,6 +587,18 @@ def divination():
             max_tokens=2048,
         )
         reading = response.choices[0].message.content
+    except APITimeoutError:
+        return jsonify({
+            "error": "DeepSeek 响应超时，请稍后重新尝试。",
+            "question": question,
+            "cards": card_details,
+        }), 504
+    except APIConnectionError:
+        return jsonify({
+            "error": "部署服务器暂时无法连接 DeepSeek，请稍后重试。",
+            "question": question,
+            "cards": card_details,
+        }), 503
     except Exception as e:
         return jsonify({
             "error": f"调用 DeepSeek API 失败: {str(e)}",
