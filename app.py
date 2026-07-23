@@ -10,6 +10,7 @@ from flask import Flask, request, jsonify, render_template
 from openai import APIConnectionError, APITimeoutError, OpenAI
 from dotenv import load_dotenv
 
+from database import is_database_configured, save_divination
 from tarot_cards import MAJOR_ARCANA, get_card_by_id
 
 load_dotenv()
@@ -498,7 +499,11 @@ def home():
 @app.route("/api/health", methods=["GET"])
 def health():
     """健康检查接口。"""
-    return jsonify({"status": "ok", "cards_count": len(MAJOR_ARCANA)})
+    return jsonify({
+        "status": "ok",
+        "cards_count": len(MAJOR_ARCANA),
+        "database_configured": is_database_configured(),
+    })
 
 
 @app.route("/api/cards", methods=["GET"])
@@ -614,10 +619,22 @@ def divination():
             "cards": card_details,
         }), 500
 
+    record_id = None
+    try:
+        record_id = save_divination(
+            question=question,
+            spread_type=spread_type,
+            cards=card_details,
+            reading=reading,
+        )
+    except Exception:
+        app.logger.exception("Failed to save divination record")
+
     return jsonify({
         "question": question,
         "cards": card_details,
         "reading": reading,
+        "saved": record_id is not None,
     })
 
 

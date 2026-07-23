@@ -157,6 +157,18 @@
     .orbit::after { content: ""; position: absolute; top: -4px; left: 13px; width: 7px; height: 7px; border-radius: 50%; background: var(--wine); }
     @keyframes spin { to { transform: rotate(360deg); } }
     .error { margin-top: 14px; padding: 14px; color: #8e2435; background: #f6e7e7; border-left: 3px solid #8e2435; }
+    .privacy-note, .save-status {
+      margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.65;
+    }
+    .privacy-note strong { color: var(--wine); font-weight: 500; }
+    .save-status {
+      display: flex; align-items: center; gap: 8px; padding-top: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .save-status::before {
+      content: ""; width: 7px; height: 7px; flex: none; border-radius: 50%;
+      background: #71825e; box-shadow: 0 0 0 3px rgba(113,130,94,.14);
+    }
     .toast {
       position: fixed; right: 20px; bottom: 20px; padding: 11px 16px; color: var(--white);
       background: var(--ink); border-radius: 3px; opacity: 0; transform: translateY(8px);
@@ -231,6 +243,7 @@
           <div class="step-head"><span class="step-no">04</span><h3>获取解读</h3></div>
           <p class="micro">解读仅作为自我观察与决策参考，请为重要选择保留现实判断。</p>
           <button class="btn btn-primary" type="button" id="readBtn" onclick="getReading()" disabled>开始解读</button>
+          <p class="privacy-note"><strong>隐私提示：</strong>点击开始即表示你知悉，本次问题、牌面与解读会被保存。请勿填写姓名、手机号、身份证号等敏感信息。</p>
           <div id="inlineError"></div>
         </div>
       </section>
@@ -350,22 +363,26 @@
         const data = await response.json();
         if (!response.ok || data.error) throw new Error(data.error || "解读请求失败");
         rawReading = data.reading || "";
-        renderReading(rawReading);
+        renderReading(rawReading, data.saved);
       } catch (error) {
         result.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
         button.disabled = false;
       }
     }
 
-    function renderReading(text) {
+    function renderReading(text, saved) {
       const labels = ["核心结论", "牌面信息", "行动建议", "需要留意"];
       const regex = new RegExp(`(${labels.join("|")})[：:]\\s*([\\s\\S]*?)(?=(?:${labels.join("|")})[：:]|$)`, "g");
       const parts = {}; let match;
       while ((match = regex.exec(text)) !== null) parts[match[1]] = match[2].trim();
       const structured = labels.some(label => parts[label]);
-      document.getElementById("readingResult").innerHTML = structured
+      const readingHtml = structured
         ? `<div class="reading-grid">${labels.map(label => `<article class="insight"><div class="insight-label">${label}</div><p>${escapeHtml(parts[label] || "本次牌面未给出明确提示。")}</p></article>`).join("")}</div>`
         : `<div class="reading-grid"><article class="insight"><div class="insight-label">完整解读</div><p>${escapeHtml(text)}</p></article></div>`;
+      const saveHtml = saved
+        ? `<div class="save-status">本次问题与解读已安全保存。</div>`
+        : "";
+      document.getElementById("readingResult").innerHTML = readingHtml + saveHtml;
     }
 
     async function copyReading() {
