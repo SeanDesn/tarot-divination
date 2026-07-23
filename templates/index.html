@@ -147,8 +147,10 @@
     .reading-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
     .insight { padding: 19px; background: var(--white); border: 1px solid var(--line); border-radius: 4px; }
     .insight:first-child { grid-column: 1/-1; border-left: 4px solid var(--wine); }
+    .insight.follow-up { border-top: 3px solid var(--gold); }
     .insight-label { margin-bottom: 9px; color: var(--wine); font-size: 11px; letter-spacing: 2px; }
     .insight p { margin: 0; color: #3f3933; line-height: 1.85; font-size: 15px; white-space: pre-wrap; }
+    .follow-up-action { margin-top: 15px; min-height: 38px; padding: 8px 14px; font-size: 13px; }
     .loading { padding: 38px 0; text-align: center; color: var(--muted); }
     .orbit {
       width: 34px; height: 34px; margin: 0 auto 14px; position: relative;
@@ -279,6 +281,7 @@
     let allCards = [];
     let drawnCards = [];
     let rawReading = "";
+    let followUpQuestion = "";
 
     fetch("/api/cards").then(r => r.json()).then(data => {
       allCards = data.cards;
@@ -371,18 +374,35 @@
     }
 
     function renderReading(text, saved) {
-      const labels = ["核心结论", "牌面信息", "行动建议", "需要留意"];
+      const labels = ["核心结论", "具体线索", "关键行动", "隐藏变量", "值得追问"];
       const regex = new RegExp(`(${labels.join("|")})[：:]\\s*([\\s\\S]*?)(?=(?:${labels.join("|")})[：:]|$)`, "g");
       const parts = {}; let match;
       while ((match = regex.exec(text)) !== null) parts[match[1]] = match[2].trim();
       const structured = labels.some(label => parts[label]);
+      followUpQuestion = parts["值得追问"] || "";
       const readingHtml = structured
-        ? `<div class="reading-grid">${labels.map(label => `<article class="insight"><div class="insight-label">${label}</div><p>${escapeHtml(parts[label] || "本次牌面未给出明确提示。")}</p></article>`).join("")}</div>`
+        ? `<div class="reading-grid">${labels.map(label => {
+            const followUpButton = label === "值得追问" && followUpQuestion
+              ? `<button class="btn btn-secondary follow-up-action" type="button" onclick="exploreFollowUp()">继续探索 →</button>`
+              : "";
+            return `<article class="insight ${label === "值得追问" ? "follow-up" : ""}"><div class="insight-label">${label}</div><p>${escapeHtml(parts[label] || "本次牌面未给出明确提示。")}</p>${followUpButton}</article>`;
+          }).join("")}</div>`
         : `<div class="reading-grid"><article class="insight"><div class="insight-label">完整解读</div><p>${escapeHtml(text)}</p></article></div>`;
       const saveHtml = saved
         ? `<div class="save-status">本次问题与解读已安全保存。</div>`
         : "";
       document.getElementById("readingResult").innerHTML = readingHtml + saveHtml;
+    }
+
+    function exploreFollowUp() {
+      if (!followUpQuestion) return;
+      const questionInput = document.getElementById("question");
+      questionInput.value = followUpQuestion;
+      document.getElementById("readingSection").style.display = "none";
+      buildInputs();
+      clearCards();
+      questionInput.focus();
+      window.scrollTo({top: 0, behavior: "smooth"});
     }
 
     async function copyReading() {
@@ -399,7 +419,7 @@
     function resetReading() {
       document.getElementById("question").value = "";
       document.getElementById("readingSection").style.display = "none";
-      rawReading = ""; buildInputs(); clearCards(); window.scrollTo({top:0, behavior:"smooth"});
+      rawReading = ""; followUpQuestion = ""; buildInputs(); clearCards(); window.scrollTo({top:0, behavior:"smooth"});
     }
     function showError(message) {
       document.getElementById("inlineError").innerHTML = message ? `<div class="error">${escapeHtml(message)}</div>` : "";
