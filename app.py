@@ -5,6 +5,7 @@
 """
 
 import os
+import httpx
 from flask import Flask, request, jsonify, render_template
 from openai import APIConnectionError, APITimeoutError, OpenAI
 from dotenv import load_dotenv
@@ -29,7 +30,14 @@ def get_client() -> OpenAI:
         _client = OpenAI(
             api_key=DEEPSEEK_API_KEY,
             base_url=DEEPSEEK_BASE_URL,
-            timeout=45.0,
+            http_client=httpx.Client(
+                transport=httpx.HTTPTransport(
+                    local_address="0.0.0.0",
+                    retries=2,
+                ),
+                timeout=httpx.Timeout(45.0, connect=15.0),
+                trust_env=False,
+            ),
             max_retries=2,
         )
     return _client
