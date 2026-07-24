@@ -1,0 +1,184 @@
+<view class="page-shell tarot-page">
+  <view class="masthead">
+    <view class="edition">THE ORACLE · 2026</view>
+    <view class="brand-mark">✦</view>
+    <view class="brand-name">星语</view>
+    <view class="brand-subtitle">塔罗解读室</view>
+  </view>
+
+  <view class="hero-copy">
+    <view class="eyebrow">ASK · DRAW · READ</view>
+    <view class="hero-title">让牌面替直觉<text>说清楚。</text></view>
+    <view class="hero-description">写下此刻真正困扰你的问题，从 1 至 78 中选择数字。结论会直接说明最可能发生到哪一步。</view>
+  </view>
+
+  <view class="content">
+    <view class="panel form-panel">
+      <view class="form-step">
+        <view class="step-heading"><text>01</text><view>写下问题</view></view>
+        <textarea
+          class="question-input"
+          maxlength="300"
+          placeholder="例如：这段关系值得我继续投入吗？"
+          value="{{question}}"
+          bindinput="onQuestionInput"
+        />
+        <view class="muted">一次只问一件具体的事，解读会更清楚。</view>
+      </view>
+
+      <view class="form-step">
+        <view class="step-heading"><text>02</text><view>选择牌阵</view></view>
+        <view class="segment">
+          <button
+            class="segment-button {{spreadType == 'single' ? 'active' : ''}}"
+            data-type="single"
+            bindtap="selectSpread"
+          >单张指引</button>
+          <button
+            class="segment-button {{spreadType == 'three-card' ? 'active' : ''}}"
+            data-type="three-card"
+            bindtap="selectSpread"
+          >过去 · 现在 · 未来</button>
+        </view>
+        <view class="muted spread-hint">{{spreadHint}}</view>
+      </view>
+
+      <view class="form-step">
+        <view class="step-heading"><text>03</text><view>凭直觉选数字</view></view>
+        <view class="number-list">
+          <view class="number-row" wx:for="{{cardInputs}}" wx:key="position">
+            <view class="position">{{item.position}}</view>
+            <input
+              class="number-input"
+              type="number"
+              placeholder="1–78"
+              value="{{item.number}}"
+              data-index="{{index}}"
+              bindinput="onNumberInput"
+            />
+            <view class="reverse-control">
+              <switch
+                color="#84293d"
+                checked="{{item.reversed}}"
+                data-index="{{index}}"
+                bindchange="onReverseChange"
+              />
+              <text>逆位</text>
+            </view>
+          </view>
+        </view>
+        <view class="action-row">
+          <button class="secondary-button small-action" bindtap="randomPick">随机选择</button>
+          <button class="primary-button small-action" bindtap="revealCards">揭示牌面</button>
+        </view>
+
+        <view class="card-stage" wx:if="{{revealedCards.length}}">
+          <view
+            class="tarot-card {{item.isReversed ? 'reversed-card' : ''}}"
+            wx:for="{{revealedCards}}"
+            wx:key="rawNumber"
+          >
+            <view class="card-number">NO. {{item.rawNumber}}</view>
+            <view class="card-symbol">✦</view>
+            <view class="card-name">{{item.nameCn}}</view>
+            <view class="card-meta">{{item.nameEn}}</view>
+            <view class="card-meta">{{item.position}} · {{item.isReversed ? "逆位" : "正位"}}</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="form-step last-step">
+        <view class="step-heading"><text>04</text><view>选择解读风格</view></view>
+        <view class="segment">
+          <button
+            class="segment-button {{tone == 'balanced' ? 'active' : ''}}"
+            data-tone="balanced"
+            bindtap="selectTone"
+          >标准直白</button>
+          <button
+            class="segment-button {{tone == 'sharp' ? 'active' : ''}}"
+            data-tone="sharp"
+            bindtap="selectTone"
+          >犀利直言</button>
+        </view>
+        <button
+          class="primary-button reading-button"
+          loading="{{loading}}"
+          disabled="{{loading}}"
+          bindtap="getReading"
+        >{{loading ? "正在解读" : "开始解读"}}</button>
+      </view>
+
+      <view class="error-box" wx:if="{{error}}">{{error}}</view>
+    </view>
+
+    <view class="panel reading-panel" wx:if="{{loading || readingSections.length}}">
+      <view class="reading-head">
+        <view>
+          <view class="eyebrow">YOUR READING</view>
+          <view class="reading-title">本次解读</view>
+        </view>
+        <button class="copy-button" wx:if="{{reading}}" bindtap="copyReading">复制</button>
+      </view>
+      <view class="loading-box" wx:if="{{loading}}">
+        <view class="loading-mark"></view>
+        正在整理牌面之间的线索…
+      </view>
+      <view class="reading-list" wx:else>
+        <view
+          class="reading-block {{index == 0 ? 'primary-reading' : ''}}"
+          wx:for="{{readingSections}}"
+          wx:key="label"
+        >
+          <view class="reading-label">{{item.label}}</view>
+          <view class="reading-text">{{item.content}}</view>
+          <button
+            class="secondary-button follow-button"
+            wx:if="{{item.label == '值得追问'}}"
+            data-question="{{item.content}}"
+            bindtap="exploreFollowUp"
+          >继续探索</button>
+        </view>
+      </view>
+      <view class="save-state" wx:if="{{saved}}">本次问题和解读已保存</view>
+      <button class="secondary-button reset-button" bindtap="resetReading">重新解读</button>
+    </view>
+
+    <view class="panel history-panel" wx:if="{{history.length}}">
+      <view class="history-head">
+        <view>
+          <view class="eyebrow">THIS VISIT</view>
+          <view class="history-title">本次解读记录</view>
+        </view>
+        <button class="clear-button" bindtap="clearHistory">清空</button>
+      </view>
+      <view class="muted history-note">本次打开小程序期间最多保留 12 条。</view>
+      <view class="history-list">
+        <view class="history-item" wx:for="{{history}}" wx:key="id">
+          <view class="history-summary" data-index="{{index}}" bindtap="toggleHistory">
+            <text class="history-time">{{item.time}}</text>
+            <text class="history-question">{{item.question}}</text>
+            <text class="history-tone">{{item.tone == "sharp" ? "犀利" : "标准"}}</text>
+          </view>
+          <view class="history-detail" wx:if="{{item.open}}">
+            <view class="history-cards">{{item.cardsText}}</view>
+            <view class="history-reading">{{item.reading}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <navigator class="related-card" url="/pages/wuxing/index" open-type="switchTab">
+      <image src="/images/wuxing-cosmos.webp" mode="aspectFill"></image>
+      <view class="related-shade"></view>
+      <view class="related-content">
+        <view class="eyebrow related-eyebrow">FIVE ELEMENTS · ANNUAL</view>
+        <view class="related-title">换一种时间的答案</view>
+        <view class="related-text">从生辰、五行与流年观察事业、财运、感情与家庭。</view>
+        <view class="related-link">进入五行流年 →</view>
+      </view>
+    </navigator>
+  </view>
+
+  <view class="creator">CREATED BY 風絮 · 2026</view>
+</view>

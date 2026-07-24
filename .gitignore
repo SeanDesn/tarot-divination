@@ -11,6 +11,7 @@ venv/
 # IDE
 .vscode/
 .idea/
+project.private.config.json
 
 # 系统文件
 .DS_Store

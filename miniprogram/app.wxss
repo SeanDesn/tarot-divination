@@ -1,0 +1,133 @@
+page {
+  min-height: 100%;
+  color: #221c18;
+  background: #f6f0e7;
+  font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border-radius: 4rpx;
+  font-size: 28rpx;
+}
+
+button::after {
+  border: 0;
+}
+
+.page-shell {
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.eyebrow {
+  color: #a77b37;
+  font-size: 18rpx;
+  letter-spacing: 5rpx;
+  text-transform: uppercase;
+}
+
+.panel {
+  border: 1rpx solid rgba(82, 62, 44, 0.16);
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: 0 14rpx 40rpx rgba(52, 34, 22, 0.05);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 14rpx;
+  color: #71675f;
+  font-size: 22rpx;
+  letter-spacing: 2rpx;
+}
+
+.segment {
+  display: flex;
+  gap: 12rpx;
+}
+
+.segment-button {
+  min-width: 0;
+  height: 82rpx;
+  flex: 1;
+  color: #81776d;
+  background: transparent;
+  border: 1rpx solid rgba(82, 62, 44, 0.18);
+  line-height: 82rpx;
+}
+
+.segment-button.active {
+  color: #fffdf8;
+  background: #84293d;
+  border-color: #84293d;
+}
+
+.primary-button {
+  height: 92rpx;
+  color: #fffdf8;
+  background: #84293d;
+  line-height: 92rpx;
+  letter-spacing: 4rpx;
+}
+
+.primary-button[disabled] {
+  color: rgba(255, 253, 248, 0.58);
+  background: #b8919a;
+}
+
+.secondary-button {
+  height: 76rpx;
+  color: #84293d;
+  background: transparent;
+  border: 1rpx solid #84293d;
+  line-height: 74rpx;
+}
+
+.muted {
+  color: #877c72;
+  font-size: 22rpx;
+  line-height: 1.7;
+}
+
+.error-box {
+  margin-top: 18rpx;
+  padding: 20rpx;
+  color: #8e2435;
+  background: #f6e7e7;
+  border-left: 6rpx solid #8e2435;
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+
+.loading-box {
+  padding: 60rpx 20rpx;
+  color: #81776d;
+  text-align: center;
+  font-size: 24rpx;
+}
+
+.loading-mark {
+  width: 48rpx;
+  height: 48rpx;
+  margin: 0 auto 20rpx;
+  border: 2rpx solid #b18743;
+  border-top-color: #84293d;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.creator {
+  padding: 56rpx 0 36rpx;
+  color: #a77b37;
+  text-align: center;
+  font-size: 18rpx;
+  letter-spacing: 5rpx;
+}

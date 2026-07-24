@@ -1,0 +1,179 @@
+<view class="page-shell wuxing-page">
+  <view class="hero">
+    <image src="/images/wuxing-cosmos.webp" mode="aspectFill"></image>
+    <view class="hero-shade"></view>
+    <view class="hero-content">
+      <view class="eyebrow">FIVE ELEMENTS · ANNUAL</view>
+      <view class="hero-title">五行流年</view>
+      <view class="hero-text">以生辰排出干支与五行结构，观察今年或明年更容易聚集的机会、消耗与转折。</view>
+      <view class="element-legend">
+        <text class="wood">木</text>
+        <text class="fire">火</text>
+        <text class="earth">土</text>
+        <text class="metal">金</text>
+        <text class="water">水</text>
+      </view>
+    </view>
+  </view>
+
+  <view class="content">
+    <view class="section-heading">
+      <view class="eyebrow">01 · 起盘</view>
+      <view class="section-title">输入生辰，选择所问之事</view>
+    </view>
+
+    <view class="dark-panel form-panel">
+      <view class="field-group">
+        <view class="field-label">公历出生日期 · 必填</view>
+        <view class="date-grid">
+          <picker range="{{years}}" bindchange="onYearChange">
+            <view class="picker-box">{{birthYear ? birthYear + " 年" : "选择年份"}}</view>
+          </picker>
+          <picker range="{{months}}" bindchange="onMonthChange" disabled="{{!birthYear}}">
+            <view class="picker-box {{!birthYear ? 'disabled' : ''}}">{{birthMonth ? birthMonth + " 月" : "月份"}}</view>
+          </picker>
+          <picker range="{{days}}" bindchange="onDayChange" disabled="{{!birthMonth}}">
+            <view class="picker-box {{!birthMonth ? 'disabled' : ''}}">{{birthDay ? birthDay + " 日" : "日期"}}</view>
+          </picker>
+        </view>
+      </view>
+
+      <view class="field-group">
+        <view class="field-label">出生时间</view>
+        <picker mode="time" value="{{birthTime}}" bindchange="onTimeChange" disabled="{{timeUnknown}}">
+          <view class="picker-box {{timeUnknown ? 'disabled' : ''}}">{{birthTime}}</view>
+        </picker>
+        <view class="switch-row">
+          <switch color="#6d9b78" checked="{{timeUnknown}}" bindchange="onTimeUnknownChange" />
+          <text>出生时辰不确定</text>
+        </view>
+      </view>
+
+      <view class="field-group">
+        <view class="field-label">补充资料 · 选填</view>
+        <view class="segment gender-segment">
+          <button class="dark-option {{gender == 'female' ? 'active' : ''}}" data-gender="female" bindtap="selectGender">女</button>
+          <button class="dark-option {{gender == 'male' ? 'active' : ''}}" data-gender="male" bindtap="selectGender">男</button>
+          <button class="dark-option {{gender == 'unspecified' ? 'active' : ''}}" data-gender="unspecified" bindtap="selectGender">不透露</button>
+        </view>
+        <input
+          class="dark-input"
+          maxlength="60"
+          placeholder="出生地，例如：广东省深圳市"
+          value="{{birthplace}}"
+          bindinput="onBirthplaceInput"
+        />
+      </view>
+
+      <view class="field-group">
+        <view class="field-label">查看年份</view>
+        <view class="segment">
+          <button
+            class="dark-option {{targetYear == currentYear ? 'active-gold' : ''}}"
+            data-year="{{currentYear}}"
+            bindtap="selectTargetYear"
+          >{{currentYear}} · 今年</button>
+          <button
+            class="dark-option {{targetYear == currentYear + 1 ? 'active-gold' : ''}}"
+            data-year="{{currentYear + 1}}"
+            bindtap="selectTargetYear"
+          >{{currentYear + 1}} · 明年</button>
+        </view>
+      </view>
+
+      <view class="field-group">
+        <view class="field-label">关注方向</view>
+        <view class="aspect-grid">
+          <button
+            class="aspect-option {{aspect == item.key ? 'active' : ''}}"
+            wx:for="{{aspects}}"
+            wx:key="key"
+            data-aspect="{{item.key}}"
+            bindtap="selectAspect"
+          >
+            <text class="aspect-mark">{{item.mark}}</text>
+            <text>{{item.label}}</text>
+          </button>
+        </view>
+      </view>
+
+      <view class="field-group">
+        <view class="field-label">解读风格</view>
+        <view class="segment">
+          <button class="dark-option {{tone == 'balanced' ? 'active' : ''}}" data-tone="balanced" bindtap="selectTone">标准直白</button>
+          <button class="dark-option {{tone == 'sharp' ? 'active' : ''}}" data-tone="sharp" bindtap="selectTone">犀利直言</button>
+        </view>
+      </view>
+
+      <button class="fortune-button" loading="{{loading}}" disabled="{{loading}}" bindtap="getFortune">
+        {{loading ? "正在推演" : "推演流年"}}
+      </button>
+      <view class="form-note">按北京时间与节气排盘；出生地用于补充现实语境，不进行真太阳时校正。</view>
+      <view class="error-box dark-error" wx:if="{{error}}">{{error}}</view>
+    </view>
+
+    <view class="dark-panel chart-panel" wx:if="{{chart}}">
+      <view class="chart-title">命局轮廓</view>
+      <view class="pillars">
+        <view class="pillar" wx:for="{{chart.pillars}}" wx:key="label">
+          <text class="pillar-label">{{item.label}}</text>
+          <text class="pillar-value">{{item.pillar}}</text>
+          <text class="pillar-meta">{{item.wuxing}}</text>
+        </view>
+      </view>
+
+      <view class="element-bars">
+        <view class="element-row" wx:for="{{elementRows}}" wx:key="element">
+          <text style="color: {{item.color}}">{{item.element}}</text>
+          <view class="bar-track"><view class="bar-fill" style="width: {{item.width}}%; background: {{item.color}}"></view></view>
+          <text>{{item.count}}</text>
+        </view>
+      </view>
+
+      <view class="ten-gods">
+        <view class="chart-title">十神关系</view>
+        <view class="ten-god-row" wx:for="{{chart.pillars}}" wx:key="label">
+          <text>{{item.label}}</text>
+          <text>天干 {{item.ten_god}} · 藏干 {{item.hiddenTenGodsText}}</text>
+        </view>
+        <view class="annual-god">
+          <view>流年天干 · {{chart.target_year.ten_god}}</view>
+          <view>流年藏干 · {{chart.target_year.hiddenTenGodsText}}</view>
+        </view>
+      </view>
+
+      <view class="chart-meta">
+        <view>日主 · {{chart.day_master.gan}}（{{chart.day_master.element}}）</view>
+        <view>流年 · {{chart.target_year.year}} {{chart.target_year.pillar}} · {{chart.target_year.nayin}}</view>
+        <view>{{chart.time_known ? "四柱已完整计入" : "时辰未计入，仅按三柱观察"}}</view>
+      </view>
+    </view>
+
+    <view class="result-section" wx:if="{{loading || readingSections.length}}">
+      <view class="result-head">
+        <view>
+          <view class="eyebrow">ANNUAL CURRENT</view>
+          <view class="result-title">{{targetYear}} · 流年解读</view>
+        </view>
+        <button class="copy-button" wx:if="{{reading}}" bindtap="copyReading">复制</button>
+      </view>
+      <view class="loading-box dark-loading" wx:if="{{loading}}">
+        <view class="loading-mark"></view>
+        正在校准干支与流年之间的气脉…
+      </view>
+      <view class="reading-list" wx:else>
+        <view
+          class="reading-block {{index == 0 ? 'primary-reading' : ''}}"
+          wx:for="{{readingSections}}"
+          wx:key="label"
+        >
+          <view class="reading-label">{{item.label}}</view>
+          <view class="reading-text">{{item.content}}</view>
+        </view>
+      </view>
+      <view class="save-state" wx:if="{{saved}}">本次生辰资料与解读已保存</view>
+    </view>
+  </view>
+
+  <view class="creator dark-creator">CREATED BY 風絮 · 2026</view>
+</view>

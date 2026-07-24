@@ -1,0 +1,33 @@
+{
+  "pages": [
+    "pages/tarot/index",
+    "pages/wuxing/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "星语",
+    "navigationBarBackgroundColor": "#f6f0e7",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f6f0e7",
+    "backgroundTextStyle": "dark"
+  },
+  "networkTimeout": {
+    "request": 120000
+  },
+  "tabBar": {
+    "color": "#81776d",
+    "selectedColor": "#84293d",
+    "backgroundColor": "#fffdf8",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/tarot/index",
+        "text": "塔罗"
+      },
+      {
+        "pagePath": "pages/wuxing/index",
+        "text": "五行"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}
